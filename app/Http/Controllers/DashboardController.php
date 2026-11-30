@@ -172,10 +172,9 @@ class DashboardController extends Controller
     {
         $this->accounting->loadAccounts(Auth::user()->owner_id);
         $owner_id=Auth::user()->owner_id;
-        $car = Car::all()->where('owner_id',$owner_id);
-        $allCars = $car->count();
         $client = User::where('type_id', $this->accounting->userClient())
         ->where('owner_id', $owner_id)
+        ->select(['id', 'name', 'phone'])
         ->get()
         ->map(function ($user) {
             $user->name = "{$user->name}  {$user->phone}";
@@ -209,10 +208,9 @@ class DashboardController extends Controller
     {
         $this->accounting->loadAccounts(Auth::user()->owner_id);
         $owner_id=Auth::user()->owner_id;
-        $car = Car::all()->where('owner_id',$owner_id);
-        $allCars = $car->count();
         $client = User::where('type_id', $this->accounting->userClient())
         ->where('owner_id', $owner_id)
+        ->select(['id', 'name', 'phone'])
         ->get()
         ->map(function ($user) {
             $user->name = "{$user->name}  {$user->phone}";
