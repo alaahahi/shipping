@@ -2,7 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DashboardWidgets from '@/Components/Dashboard/DashboardWidgets.vue';
 import axios from 'axios';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from "vue-i18n";
 import { Head, Link } from "@inertiajs/inertia-vue3";
 
@@ -12,6 +12,9 @@ const props = defineProps({
   company_name: String,
   showBrokerage: { type: Boolean, default: false }
 });
+
+const canSendWhatsApp = computed(() => [1, 6].includes(Number(props.auth?.user?.type_id)));
+const sendingWhatsApp = ref(false);
 
 const {t} = useI18n();
 let userType = ref(props.auth.user.type_id)
@@ -223,6 +226,32 @@ function updateResults(input) {
   return input.toLocaleString();
 }
 
+async function sendDebtReminders() {
+  const phones = [...new Set((laravelData.value || [])
+    .filter((user) => Number(user.balance) > 0 && user.phone)
+    .map((user) => String(user.phone).trim())
+    .filter(Boolean))];
+
+  if (!phones.length) {
+    window.alert('ماكو أرقام هاتف لزبائن عليهم دين ضمن القائمة المعروضة.');
+    return;
+  }
+
+  if (!window.confirm(`إرسال تذكير واتساب إلى ${phones.length} زبون؟`)) return;
+
+  sendingWhatsApp.value = true;
+  try {
+    const response = await axios.post('/api/whatsapp/notify-clients', { phones });
+    const sent = Number(response.data?.sent || 0);
+    const failed = Number(response.data?.failed || 0);
+    window.alert(`تمت إضافة ${sent} تذكير إلى طابور واتساب${failed ? `، وتعذر ${failed}` : ''}.`);
+  } catch (error) {
+    window.alert(error?.response?.data?.error || 'تعذر إرسال تذكيرات واتساب. تأكد من تفعيلها في الإعدادات.');
+  } finally {
+    sendingWhatsApp.value = false;
+  }
+}
+
 function getResultsCarSearchLocal () {
   searchTerm.value = ''
   laravelData.value = laravelDataO.value.filter(item =>
@@ -302,6 +331,18 @@ function getResultsCarSearchLocal () {
                             placeholder="بحث بالاسم فقط"
                           />
                         </div>
+                      </div>
+
+                      <div v-if="canSendWhatsApp" class="mb-3 flex justify-end">
+                        <button
+                          type="button"
+                          :disabled="sendingWhatsApp"
+                          @click="sendDebtReminders"
+                          class="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <span aria-hidden="true">☏</span>
+                          {{ sendingWhatsApp ? 'جاري الإرسال...' : 'إرسال تذكير واتساب للمدينين' }}
+                        </button>
                       </div>
 
                       <div>

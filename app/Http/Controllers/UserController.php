@@ -227,6 +227,26 @@ class UserController extends Controller
         $page = request()->input('page', 1);
         $print = request()->input('print', 0);
         
+        // قائمة الديون مطلوبة للداشبورد والإرسال الجماعي؛ لا تخزّن كامل بيانات العملاء في الكاش.
+        if ($q === 'debit' && $print != 1) {
+            $debtClients = DB::table('users')
+                ->join('wallets', 'wallets.user_id', '=', 'users.id')
+                ->select([
+                    'users.id',
+                    'users.name',
+                    'users.phone',
+                    'wallets.balance',
+                ])
+                ->where('users.owner_id', $owner_id)
+                ->where('users.type_id', $userClient)
+                ->where('wallets.balance', '>', 0)
+                ->orderByDesc('wallets.balance')
+                ->limit(200)
+                ->get();
+
+            return response()->json(['data' => $debtClients], 200);
+        }
+
         // مفتاح كاش يتضمن إصدار الإحصائيات حتى لا تُعاد بيانات قديمة بلا car_count
         $cacheKey = 'clients_fast_v2_' . md5($q . $owner_id . $userClient . $from . $to);
         $cacheDuration = 3600; // كاش ساعة واحدة
