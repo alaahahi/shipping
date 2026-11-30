@@ -638,6 +638,31 @@ class SystemConfigController extends Controller
         }
     }
 
+    /** Read-only view of system_config, including the stored setting values. */
+    public function systemConfigContents(): \Illuminate\Http\JsonResponse
+    {
+        if ((int) Auth::user()?->type_id !== 1) {
+            return response()->json(['error' => 'غير مسموح الوصول'], 403);
+        }
+
+        try {
+            if (! DB::getSchemaBuilder()->hasTable('system_config')) {
+                return response()->json(['columns' => [], 'rows' => []]);
+            }
+
+            $columns = DB::getSchemaBuilder()->getColumnListing('system_config');
+            $rows = DB::table('system_config')->limit(50)->get()->map(function ($row) {
+                return (array) $row;
+            })->values();
+
+            return response()->json(['columns' => $columns, 'rows' => $rows]);
+        } catch (\Throwable $e) {
+            Log::warning('Unable to read system_config contents', ['error' => $e->getMessage()]);
+
+            return response()->json(['error' => 'تعذر قراءة جدول الإعدادات'], 500);
+        }
+    }
+
     public function vacuumDatabase(): \Illuminate\Http\JsonResponse
     {
         try {

@@ -199,6 +199,7 @@ Route::post('send-external-transfer', [TransfersController::class, 'sendExternal
 
 // System Config routes
 Route::get('system-config', [SystemConfigController::class, 'index'])->name('systemConfig.index');
+Route::get('system-config/contents', [SystemConfigController::class, 'systemConfigContents'])->name('systemConfig.contents');
 Route::put('system-config', [SystemConfigController::class, 'update'])->name('systemConfig.update');
 Route::get('system-config/car-expenses-wallets', [SystemConfigController::class, 'searchCarExpensesWallets'])->name('systemConfig.carExpensesWallets');
 Route::post('system-config/logo', [SystemConfigController::class, 'uploadLogo'])->name('systemConfig.uploadLogo');

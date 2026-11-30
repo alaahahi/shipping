@@ -869,6 +869,8 @@ async function saveDrivingText() {
 const dbData    = ref(null);
 const dbLoading = ref(false);
 const vacuuming = ref(false);
+const configContents = ref(null);
+const configContentsLoading = ref(false);
 const dbColors  = ['#6366f1','#22c55e','#f59e0b','#3b82f6','#ec4899','#14b8a6','#fb923c','#a855f7','#ef4444','#64748b'];
 
 const dbTables = computed(() => dbData.value?.tables ?? []);
@@ -940,6 +942,25 @@ async function loadDbInsights() {
   } finally {
     dbLoading.value = false;
   }
+}
+
+async function loadConfigContents() {
+  if (configContentsLoading.value) return;
+  configContentsLoading.value = true;
+  try {
+    const { data } = await axios.get('/api/system-config/contents');
+    configContents.value = data;
+  } catch (error) {
+    toast.error(error?.response?.data?.error || 'تعذر تحميل محتوى جدول الإعدادات');
+  } finally {
+    configContentsLoading.value = false;
+  }
+}
+
+function formatConfigValue(value) {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
 }
 
 async function runVacuum() {
@@ -1016,6 +1037,16 @@ async function runVacuum() {
                   class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
                 >
                   🗄️ قاعدة البيانات
+                </button>
+                <button
+                  v-if="isAdmin"
+                  @click="activeTab = 'config-contents'; loadConfigContents()"
+                  :class="activeTab === 'config-contents'
+                    ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'"
+                  class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
+                >
+                  محتوى جدول الإعدادات
                 </button>
               </nav>
             </div>
@@ -2036,6 +2067,35 @@ async function runVacuum() {
         <button @click="loadDbInsights" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
           تحميل المعلومات
         </button>
+      </div>
+    </div>
+
+    <div v-show="activeTab === 'config-contents' && isAdmin" class="space-y-4 px-4 sm:px-6 lg:px-8 py-6" dir="rtl">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-semibold">محتوى جدول system_config</h3>
+          <p class="text-sm text-gray-500 dark:text-gray-400">عرض قراءة فقط للقيم المحفوظة في قاعدة البيانات.</p>
+        </div>
+        <button @click="loadConfigContents" :disabled="configContentsLoading" class="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:opacity-50">
+          {{ configContentsLoading ? 'جاري التحميل...' : 'تحديث' }}
+        </button>
+      </div>
+
+      <div v-if="configContentsLoading" class="py-8 text-center text-gray-500">جاري تحميل محتوى الإعدادات...</div>
+      <div v-else-if="configContents" class="overflow-auto rounded-lg border border-gray-200 dark:border-gray-700">
+        <table class="min-w-full text-sm text-right">
+          <thead class="sticky top-0 bg-gray-100 dark:bg-gray-700">
+            <tr>
+              <th v-for="column in configContents.columns" :key="column" class="whitespace-nowrap px-3 py-2 font-semibold">{{ column }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, rowIndex) in configContents.rows" :key="row.id ?? rowIndex" class="border-t border-gray-200 dark:border-gray-700 align-top">
+              <td v-for="column in configContents.columns" :key="column" class="max-w-sm whitespace-pre-wrap break-all px-3 py-2 font-mono text-xs">{{ formatConfigValue(row[column]) }}</td>
+            </tr>
+            <tr v-if="configContents.rows.length === 0"><td :colspan="configContents.columns.length || 1" class="px-3 py-6 text-center text-gray-500">لا توجد إعدادات محفوظة.</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
