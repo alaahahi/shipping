@@ -18,6 +18,7 @@ const props = defineProps({
 });
 
 function calculateAmount(){
+  props.formData.discountPayment = 0;
   let amount =props.formData.total_s-(props.formData.paid+(props.formData.discount||0))
 if(props.formData.amountPayment > amount){
   props.formData.amountPayment = amount
@@ -80,16 +81,6 @@ if(props.formData.amountPayment > amount){
                   class=" mt-1 block w-full border-gray-300 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 rounded-md shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:border-gray-900 "
                    />
                 </div>
-                <div className="mb-4 mx-5">
-                  <label  class="dark:text-gray-200" for="userId">{{ $t('discount') }}</label>
-                  <input
-                  id="id"
-                  type="text"
-                  disabled
-                  v-model="formData.discount" 
-                  class=" mt-1 block w-full border-gray-300 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 rounded-md shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:border-gray-900 "
-                   />
-                </div>
               </div>
 
               <div>
@@ -101,14 +92,6 @@ if(props.formData.amountPayment > amount){
                 @input="calculateAmount"
                 class="mt-1 block w-full border-gray-300 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 rounded-md shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:border-gray-900 "
                 v-model="formData.amountPayment" />
-              </div>
-              <div className="mb-4 mx-5">
-              <label  class="dark:text-gray-200" for="amountPayment" >{{ $t('discount') }}</label>
-              <input
-                id="discount"
-                type="number"
-                class="mt-1 block w-full border-gray-300 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 rounded-md shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:border-gray-900 "
-                v-model="formData.discountPayment" />
               </div>
               <div className="mb-4 mx-5">
               <label  class="dark:text-gray-200" for="notePayment" >{{ $t('note') }} </label>

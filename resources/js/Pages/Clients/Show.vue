@@ -77,7 +77,6 @@ const tagModalCar = ref(null);
 const tagModalSelectedTagId = ref("");
 const tagModalLoading = ref(false);
 
-let discount= ref(0);
 let note = ref('');
 let amount = ref(0);
 
@@ -656,7 +655,6 @@ watch(() => props.client_id, (newValue, oldValue) => {
     showComplatedCars.value = false;
     showPaymentsInTable.value = false;
     amount.value = 0;
-    discount.value = 0;
     note.value = '';
     indexs = 1;
     resetQueryBehaviour();
@@ -751,6 +749,7 @@ async function removeTagFromListModal(tag) {
 
 function openAddCarPayment(form = {}) {
   formData.value = form;
+  formData.value.discountPayment = 0;
   formData.value.notePayment=' بيد '
   showModalAddCarPayment.value = true;
 }
@@ -802,9 +801,7 @@ function confirmUpdateCar(V) {
     });
 }
 function confirmAddPayment(V) {
-  if(!V.discountPayment){
-    V.discountPayment=0
-  }
+  V.discountPayment = 0;
   axios
     .get(
       `/api/addPaymentCar?car_id=${V.id}&discount=${V.discountPayment}&amount=${V.amountPayment ?? 0}&note=${
@@ -832,11 +829,11 @@ function confirmAddPayment(V) {
       });
     });
 }
-function confirmAddPaymentTotal(amount, client_Select,discount,note) {
+function confirmAddPaymentTotal(amount, client_Select,note) {
   isLoading.value=true
   axios
     .get(
-      `/api/addPaymentCarTotal?amount=${amount ?? 0}&discount=${discount ?? 0}&note=${note}&client_id=${ client_Select ?? 0}`
+      `/api/addPaymentCarTotal?amount=${amount ?? 0}&discount=0&note=${note}&client_id=${ client_Select ?? 0}`
     )
     .then((response) => {
       showModalAddCarPayment.value = false;
@@ -868,7 +865,6 @@ function confirmAddPaymentTotal(amount, client_Select,discount,note) {
 }
 function resetValuse(){
       amount.value=0
-      discount.value=0
       note.value='';
 }
 function showAddPaymentTotal(){
@@ -1000,10 +996,6 @@ function openEgribestContract(car) {
 function openModalCarRegistrationDetails(car) {
   registrationCarId.value = car.id;
   showModalCarRegistrationDetails.value = true;
-}
-function calculateAmountDiscount (){
-  let need_payment =  laravelData?.value?.client?.wallet?.balance
-  amount.value=need_payment- discount.value
 }
 function calculateAmount(){
   
@@ -1983,22 +1975,6 @@ async function savePaymentDescription(payment) {
           <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 lg:gap-1" v-if="showPaymentForm">
             <div className="mb-4  mr-5">
               <InputLabel
-              
-                for="discount"
-                value="الخصم"
-              />
-              <TextInput
-                id="discount"
-                type="number"
-                @input="calculateAmountDiscount"
-
-                class="mt-1 block w-full"
-                v-model="discount"
-              />
-            </div>
-
-            <div className="mb-4  mr-5">
-              <InputLabel
                 for="percentage"
                 value=" المبلغ بالدولار المراد دفعه"
               />
@@ -2026,7 +2002,7 @@ async function savePaymentDescription(payment) {
             <div className="mb-4  mr-5 print:hidden">
               <InputLabel for="pay" value="تأكيد الدفع" />
               <button
-                @click.prevent="confirmAddPaymentTotal(amount, client_Select,discount,note)"
+                @click.prevent="confirmAddPaymentTotal(amount, client_Select,note)"
                 :disabled="isLoading"
                 class="px-6 mb-6 py-2 mt-1 font-bold text-white bg-green-500 rounded"
                 style="width: 100%"

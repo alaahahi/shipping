@@ -733,7 +733,7 @@ class DashboardController extends Controller
                     : null;
             }
             
-            if($car->paid){
+            if($car->paid || $newDiscount !== (int) ($car->discount ?? 0)){
                 if($total > $car->paid +$car->discount){
                     $dataToUpdate['results'] = 1  ;
                 }elseif($total == $car->paid+$car->discount){
@@ -752,6 +752,8 @@ class DashboardController extends Controller
     }
     public function updateCarsS(Request $request)
     {
+        $request->validate(['discount' => ['nullable', 'numeric', 'min:0']]);
+
         $owner_id=Auth::user()->owner_id;
 
         $car_id=$request->id??0;
@@ -798,6 +800,10 @@ class DashboardController extends Controller
             $dolar_price_s=$dolar_price_s;
         }
         $total_s = (($checkout_s+$shipping_dolar_s+ $coc_dolar_s + $container_open_s +(int)($dinar_s / ($dolar_price_s))+(int)($land_shipping_dinar_s / ($dolar_price_s))+$expenses_s+$land_shipping_s) ??0);
+        $newDiscount = $request->has('discount') ? (int) $request->input('discount') : (int) ($car->discount ?? 0);
+        if ($newDiscount > $total_s) {
+            return Response::json(['message' => 'الخصم لا يمكن أن يتجاوز مجموع السيارة'], 422);
+        }
         
         // حساب المشتريات (Purchases) - إذا تم تعديل expenses
         if($request->has('expenses')) {
@@ -824,7 +830,10 @@ class DashboardController extends Controller
         
         $profit=$total_s-$total;
         $descClient = trans('text.editExpenses').' '.$total_s-$car->total_s.' '.trans('text.for_car').$car->car_type.' '.$car->vin;
-        $this->accountingController->increaseWallet($total_s-$car->total_s, $descClient,$car->client_id,$car->id,'App\Models\User');
+        $walletChange = ($total_s - $car->total_s) - ($newDiscount - (int) ($car->discount ?? 0));
+        if ($walletChange !== 0) {
+            $this->accountingController->increaseWallet($walletChange, $descClient, $car->client_id, $car->id, 'App\Models\User');
+        }
             // Extract the relevant fields from the $request object
             $dataToUpdate = $request->all();
             // Ensure car_number is preserved as string (don't convert to integer)
@@ -835,6 +844,7 @@ class DashboardController extends Controller
             $dataToUpdate['total']=$total;
             $dataToUpdate['total_s']=$total_s;
             $dataToUpdate['profit']=$profit;
+            $dataToUpdate['discount'] = $newDiscount;
 
             if ($request->has('expenses_breakdown')) {
                 $dataToUpdate['expenses_s'] = $expenses_s;
@@ -888,9 +898,9 @@ class DashboardController extends Controller
             }
 
             if($car->paid){
-                if($total_s >($car->paid+$car->discount)){
+                if($total_s >($car->paid+$newDiscount)){
                     $dataToUpdate['results'] = 1  ;
-                }elseif($total_s==$car->paid+$car->discount){
+                }elseif($total_s==$car->paid+$newDiscount){
                     $dataToUpdate['results'] = 2  ;
                 }else{
                     $dataToUpdate['results'] = 0  ;
