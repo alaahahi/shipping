@@ -22,7 +22,7 @@ let props = defineProps({
           <div class="modal-body">
             <div class="grid grid-cols-2 gap-3 lg:gap-2">
               <div class="mb-4 mx-5">
-                <label class="dark:text-gray-200" for="amountTotal">الاسم كامل</label>
+                <label class="dark:text-gray-200" for="amountTotal">اسم المخوَّل له</label>
                 <input
                   id="amountTotal"
                   type="text"
@@ -30,6 +30,7 @@ let props = defineProps({
                   class="mt-1 block w-full border-gray-300 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 rounded-md shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:border-gray-900"
                   v-model="formDriving.nameDriving"
                 />
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">يُدرج هذا الاسم تلقائياً مكان المتغير {name} في نص التخويل.</p>
               </div>
               <div class="mb-4 mx-5">
                 <label class="dark:text-gray-200" for="carType">السيارة</label>

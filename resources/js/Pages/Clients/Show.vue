@@ -929,8 +929,10 @@ function renderDrivingTemplate(template, values) {
   }
 
   return template
-    .replace('(name)', `(${values.name ?? ''})`)
-    .replace(/\{(\w+)\}/g, (match, key) => (values[key] ?? ''));
+    // Keep the recipient name as a placeholder so the PDF renderer can use
+    // the current value from the modal's "الاسم كامل" field.
+    .replace('(name)', '({name})')
+    .replace(/\{(\w+)\}/g, (match, key) => (key === 'name' ? match : (values[key] ?? '')));
 }
 
 async function openModalShowDriving(form={}) {
