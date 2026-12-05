@@ -79,7 +79,7 @@ class ExchangeRateService
                 return $this->present($lastGood, cached: true, stale: true);
             }
 
-            return $this->emptyPayload();
+            return $this->emptyPayload($e->getMessage());
         }
     }
 
@@ -170,34 +170,54 @@ class ExchangeRateService
             return null;
         }
 
-        // Find the label first, then read sell/buy buttons from that same table row
-        // (avoids matching an earlier row when CAD appears later on the page).
-        if (! preg_match('/(?:'.$labelPattern.')/iu', $html, $labelMatch, PREG_OFFSET_CAPTURE)) {
+        // Check every label occurrence because the page may include currency
+        // selectors before its rate table, and may repeat the table for mobile.
+        if (! preg_match_all('/(?:'.$labelPattern.')/iu', $html, $labelMatches, PREG_OFFSET_CAPTURE)) {
             return null;
         }
 
-        $labelPos = (int) $labelMatch[0][1];
-        $before = substr($html, 0, $labelPos);
-        $trStart = strrpos($before, '<tr');
-        if ($trStart === false) {
-            return null;
+        foreach ($labelMatches[0] as [$label, $labelPos]) {
+            $before = substr($html, 0, (int) $labelPos);
+            $trStart = strripos($before, '<tr');
+            $trEnd = stripos($html, '</tr>', (int) $labelPos);
+
+            if ($trStart !== false && $trEnd !== false) {
+                $rowHtml = substr($html, $trStart, $trEnd + 5 - $trStart);
+                $buttons = [];
+                preg_match_all('/<button[^>]*>\s*([\d.,]+)\s*<\/button>/iu', $rowHtml, $buttons);
+                $buttonValues = $buttons[1] ?? [];
+                $textWindow = $rowHtml;
+            } else {
+                // Fallback for non-table markup: use the nearest numeric buttons
+                // before this label, within a bounded window.
+                $windowStart = max(0, (int) $labelPos - 1800);
+                $window = substr($html, $windowStart, (int) $labelPos - $windowStart);
+                $buttons = [];
+                preg_match_all('/<button[^>]*>\s*([\d.,]+)\s*<\/button>/iu', $window, $buttons);
+                $buttonValues = array_slice($buttons[1] ?? [], -2);
+                $textWindow = substr($html, max(0, (int) $labelPos - 700), min(700, (int) $labelPos));
+            }
+
+            if (count($buttonValues) < 2) {
+                $plainText = html_entity_decode(strip_tags($textWindow), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $numbers = [];
+                preg_match_all('/(?<![A-Za-z])\d[\d,.]*/u', $plainText, $numbers);
+                $buttonValues = array_slice($numbers[0] ?? [], -2);
+            }
+
+            if (count($buttonValues) < 2) {
+                continue;
+            }
+
+            $sell = $this->parseRateNumber($buttonValues[0]);
+            $buy = $this->parseRateNumber($buttonValues[1]);
+
+            if ($sell !== null && $buy !== null && $sell > 0 && $buy > 0) {
+                return ['sell' => $sell, 'buy' => $buy];
+            }
         }
 
-        $rowHtml = substr($html, $trStart, ($labelPos - $trStart) + strlen($labelMatch[0][0]) + 20);
-
-        if (! preg_match_all('/<button[^>]*>\s*([\d.,]+)\s*<\/button>/iu', $rowHtml, $buttons)
-            || count($buttons[1]) < 2) {
-            return null;
-        }
-
-        $sell = $this->parseRateNumber($buttons[1][0]);
-        $buy = $this->parseRateNumber($buttons[1][1]);
-
-        if ($sell === null || $buy === null || $sell <= 0 || $buy <= 0) {
-            return null;
-        }
-
-        return ['sell' => $sell, 'buy' => $buy];
+        return null;
     }
 
     protected function parseRateNumber(string $raw): ?float
@@ -273,7 +293,7 @@ class ExchangeRateService
     /**
      * @return array<string, mixed>
      */
-    protected function emptyPayload(): array
+    protected function emptyPayload(?string $error = null): array
     {
         return [
             'usd_to_iqd_sell' => null,
@@ -290,6 +310,7 @@ class ExchangeRateService
             'cad_note' => 'CAD rate unavailable from source',
             'source' => self::SOURCE_NAME,
             'source_url' => self::SOURCE_URL,
+            'error' => $error,
             'cached' => false,
             'stale' => false,
             'updated_at' => null,
