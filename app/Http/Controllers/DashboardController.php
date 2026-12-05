@@ -152,11 +152,11 @@ class DashboardController extends Controller
     /**
      * Cached USD↔IQD and CAD↔USD exchange rates for the dashboard card.
      */
-    public function exchangeRates(ExchangeRateService $rates)
+    public function exchangeRates(Request $request, ExchangeRateService $rates)
     {
         return response()->json([
-            'data' => $rates->usdIqdRates(),
-        ]);
+            'data' => $rates->usdIqdRates($request->boolean('refresh')),
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     public function index(Request $request)

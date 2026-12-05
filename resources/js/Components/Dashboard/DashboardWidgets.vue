@@ -16,6 +16,7 @@ const fxSource = ref('');
 const fxUpdatedAt = ref(null);
 const FX_LS_KEY = 'dashboard-exchange-rates-cache-v4';
 const FX_TTL_MS = 60 * 60 * 1000;
+const refreshingRates = ref(false);
 
 /** dawn | day | sunset | night — local browser hour */
 const dayPhase = computed(() => {
@@ -207,26 +208,37 @@ function applyFxData(data) {
   return true;
 }
 
-const loadExchangeRates = async () => {
-  const cached = readFxLocalCache();
-  if (cached?.fresh && applyFxData(cached)) {
-    return;
+const loadExchangeRates = async ({ force = false } = {}) => {
+  if (force && refreshingRates.value) return;
+  if (force) refreshingRates.value = true;
+
+  if (!force) {
+    const cached = readFxLocalCache();
+    if (cached?.fresh && applyFxData(cached)) {
+      return;
+    }
   }
 
-  const stale = readFxLocalCache({ allowStale: true });
-  if (stale) {
-    applyFxData(stale);
+  if (!force) {
+    const stale = readFxLocalCache({ allowStale: true });
+    if (stale) {
+      applyFxData(stale);
+    }
   }
 
   try {
-    const response = await axios.get('/api/dashboardExchangeRates');
+    const response = await axios.get('/api/dashboardExchangeRates', {
+      params: force ? { refresh: 1 } : {},
+    });
     const data = response.data?.data || {};
-    if (applyFxData(data)) {
+    if (applyFxData(data) && !data.stale) {
       writeFxLocalCache(data);
     }
   } catch (error) {
     console.error(error);
     /* keep stale rates if any */
+  } finally {
+    if (force) refreshingRates.value = false;
   }
 };
 
@@ -420,15 +432,30 @@ onUnmounted(() => {
               {{ $t('dashboard_exchange_usd_to_iqd') }}
             </p>
           </div>
-          <div
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-            aria-hidden="true"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10M7 12h6M7 17h10" />
-              <circle cx="17" cy="12" r="2.2" />
-              <path stroke-linecap="round" d="M4 4.5v15" />
-            </svg>
+          <div class="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-500 bg-slate-800 text-slate-200 transition hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60"
+              :disabled="refreshingRates"
+              aria-label="تحديث سعر الصرف الآن"
+              title="تحديث سعر الصرف الآن"
+              @click="loadExchangeRates({ force: true })"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-4 w-4" :class="refreshingRates ? 'animate-spin' : ''" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3" />
+              </svg>
+            </button>
+            <div
+              class="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+              aria-hidden="true"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10M7 12h6M7 17h10" />
+                <circle cx="17" cy="12" r="2.2" />
+                <path stroke-linecap="round" d="M4 4.5v15" />
+              </svg>
+            </div>
           </div>
         </div>
 

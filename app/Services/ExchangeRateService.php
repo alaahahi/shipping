@@ -54,12 +54,14 @@ class ExchangeRateService
      *   updated_at: string|null
      * }
      */
-    public function usdIqdRates(): array
+    public function usdIqdRates(bool $forceRefresh = false): array
     {
         try {
-            $cached = Cache::get(self::CACHE_KEY);
-            if (is_array($cached) && $this->isValidPayload($cached)) {
-                return $this->present($cached, cached: true, stale: false);
+            if (! $forceRefresh) {
+                $cached = Cache::get(self::CACHE_KEY);
+                if (is_array($cached) && $this->isValidPayload($cached)) {
+                    return $this->present($cached, cached: true, stale: false);
+                }
             }
 
             $fresh = $this->fetchAndParse();
@@ -96,6 +98,7 @@ class ExchangeRateService
             ->withHeaders([
                 'User-Agent' => 'ShippingERP-Dashboard/1.0',
                 'Accept' => 'text/html,application/xhtml+xml',
+                'Cache-Control' => 'no-cache',
             ])
             ->get(self::SOURCE_URL);
 
