@@ -266,14 +266,27 @@ class DashboardController extends Controller
         ->whereIn('type', ['out', 'debt', 'outUserBox'])
         ->sum('amount');
 
-        $car = Car::all()->where('owner_id',$owner_id);
+        // Aggregate in SQL instead of hydrating every Car model into PHP memory.
+        $carTotals = Car::query()
+            ->where('owner_id', $owner_id)
+            ->selectRaw('COUNT(*) as all_cars')
+            ->selectRaw('COALESCE(SUM(total), 0) as sum_total')
+            ->selectRaw('COALESCE(SUM(total_s), 0) as sum_total_s')
+            ->selectRaw('COALESCE(SUM(paid), 0) + COALESCE(SUM(discount), 0) as sum_paid')
+            ->selectRaw('COALESCE(SUM(CASE WHEN results = 2 THEN profit ELSE 0 END), 0) as sum_profit')
+            ->first();
 
-        $sumTotal = $car->sum('total');
-        $sumTotalS = $car->sum('total_s');
-        $client = User::where('type_id', $this->accounting->userClient())->where('owner_id',$owner_id)->pluck('id');
-        $sumDebit =Wallet::whereIn('user_id', $client)->sum('balance');
-        $sumPaid = $car->sum('paid')+ $car->sum('discount');
-        $sumProfit = $car->where('results',2)->sum('profit');
+        $sumTotal = (float) ($carTotals->sum_total ?? 0);
+        $sumTotalS = (float) ($carTotals->sum_total_s ?? 0);
+        $sumPaid = (float) ($carTotals->sum_paid ?? 0);
+        $sumProfit = (float) ($carTotals->sum_profit ?? 0);
+        $allCars = (int) ($carTotals->all_cars ?? 0);
+        $sumDebit = Wallet::query()
+            ->whereIn('user_id', User::query()
+                ->select('id')
+                ->where('type_id', $this->accounting->userClient())
+                ->where('owner_id', $owner_id))
+            ->sum('balance');
 
          $transactionsTodayDollar = Transactions::where('wallet_id', $mainBoxId)
         ->where('currency', '$')
@@ -319,7 +332,7 @@ class DashboardController extends Controller
         'sumPaid'=>$sumPaid,
         'sumDebit'=>$sumDebit,
         'sumProfit'=>$sumProfit,
-        'allCars'=>$car->count()??0,
+        'allCars'=>$allCars,
         'purchasesCost'=>$sumTotalS??0,
         'clientPaid'=>$sumPaid??0,
         'clientDebit'=>$sumDebit ?? 0,
