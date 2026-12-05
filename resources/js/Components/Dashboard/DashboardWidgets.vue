@@ -14,7 +14,7 @@ const fxSell = ref(null);
 const fxBuy = ref(null);
 const fxSource = ref('');
 const fxUpdatedAt = ref(null);
-const FX_LS_KEY = 'dashboard-exchange-rates-cache-v3';
+const FX_LS_KEY = 'dashboard-exchange-rates-cache-v4';
 const FX_TTL_MS = 60 * 60 * 1000;
 
 /** dawn | day | sunset | night — local browser hour */

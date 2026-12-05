@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Dashboard USD/IQD and CAD/USD rates from Qamar Al Fajr (قمر الفجر).
  *
- * Source: https://qamaralfajr.com/production/exchange_rates.php
+ * Source: https://qamaralfajr.com/System/production/exchange_rates.php
  * No public JSON API was found — rates are scraped from server-rendered HTML.
  * Fragility: parsing depends on button elements + currency labels (IQD / CAD / کەنەدەی).
  * Do NOT use Cloudflare RUM (/cdn-cgi/rum) — that is an analytics beacon, not rates.
@@ -21,13 +21,13 @@ use Illuminate\Support\Facades\Log;
  */
 class ExchangeRateService
 {
-    public const CACHE_KEY = 'dashboard-exchange-rates-v3';
+    public const CACHE_KEY = 'dashboard-exchange-rates-v4';
 
-    public const LAST_GOOD_CACHE_KEY = 'dashboard-exchange-rates-last-good-v3';
+    public const LAST_GOOD_CACHE_KEY = 'dashboard-exchange-rates-last-good-v4';
 
     public const CACHE_TTL_SECONDS = 3600;
 
-    public const SOURCE_URL = 'https://qamaralfajr.com/production/exchange_rates.php';
+    public const SOURCE_URL = 'https://qamaralfajr.com/System/production/exchange_rates.php';
 
     public const SOURCE_NAME = 'قمر الفجر';
 
