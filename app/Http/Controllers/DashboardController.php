@@ -746,7 +746,7 @@ class DashboardController extends Controller
                     : null;
             }
             
-            if($car->paid || $newDiscount !== (int) ($car->discount ?? 0)){
+            if($car->paid){
                 if($total > $car->paid +$car->discount){
                     $dataToUpdate['results'] = 1  ;
                 }elseif($total == $car->paid+$car->discount){
@@ -910,7 +910,7 @@ class DashboardController extends Controller
                 }
             }
 
-            if($car->paid){
+            if($car->paid || $newDiscount !== (int) ($car->discount ?? 0)){
                 if($total_s >($car->paid+$newDiscount)){
                     $dataToUpdate['results'] = 1  ;
                 }elseif($total_s==$car->paid+$newDiscount){
