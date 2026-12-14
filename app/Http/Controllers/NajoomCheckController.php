@@ -55,6 +55,7 @@ class NajoomCheckController extends Controller
 
         $missing     = [];
         $misassigned = [];
+        $confirmed   = [];
 
         foreach ($apiVehicles as $vin => $v) {
             $dbCar = $dbCars[$vin] ?? null;
@@ -72,13 +73,15 @@ class NajoomCheckController extends Controller
                 $item['wrong_client'] = $dbCar->client?->name ?? "#{$dbCar->client_id}";
                 $item['car_id']       = $dbCar->id;
                 $misassigned[]        = $item;
+            } else {
+                $confirmed[] = $item;
             }
-            // إذا مسجلة بهذا الحساب → تُتجاهل
         }
 
         return Response::json([
             'vehicles'    => array_values($missing),
             'misassigned' => array_values($misassigned),
+            'confirmed'   => array_values($confirmed),
             'total'       => $vehicles->count(),
         ]);
     }
