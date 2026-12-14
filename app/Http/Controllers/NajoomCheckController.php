@@ -12,14 +12,18 @@ use Illuminate\Support\Facades\Response;
 
 class NajoomCheckController extends Controller
 {
-    private const DEFAULT_API_URL   = 'https://shipinghalf.test/api/vehicles';
+    private const DEFAULT_API_BASE  = 'https://shipinghalf.test/api';
     private const DEFAULT_API_TOKEN = '61ed0ccf3f10c2bd7839f62db51e27da7adf6d1d156f5ee6fe18e4f0ba0c6e23';
 
-    private function apiUrl(): string
+    private function apiBase(): string
     {
         SystemConfig::ensureNajoomApiColumns();
         $url = SystemConfig::query()->value('najoom_api_url');
-        return ($url && trim($url) !== '') ? trim($url) : self::DEFAULT_API_URL;
+        if ($url && trim($url) !== '') {
+            // استخرج base إذا كان الرابط يحتوي على /vehicles
+            return rtrim(preg_replace('#/vehicles.*$#i', '', trim($url)), '/');
+        }
+        return self::DEFAULT_API_BASE;
     }
 
     private function apiToken(): string
@@ -29,24 +33,35 @@ class NajoomCheckController extends Controller
         return ($token && trim($token) !== '') ? trim($token) : self::DEFAULT_API_TOKEN;
     }
 
+    private function httpClient()
+    {
+        return Http::withToken($this->apiToken())->withoutVerifying()->timeout(20);
+    }
+
     public function check(Request $request, int $clientId)
     {
-        $response = Http::withToken($this->apiToken())->withoutVerifying()->timeout(20)->get($this->apiUrl());
+        $base = $this->apiBase();
 
-        if (! $response->successful()) {
-            return Response::json(['error' => 'فشل الاتصال بـ shipinghalf: ' . $response->status()], 502);
+        // جلب كل السيارات
+        $vehiclesResp = $this->httpClient()->get("{$base}/vehicles");
+        if (! $vehiclesResp->successful()) {
+            return Response::json(['error' => 'فشل الاتصال بـ shipinghalf: ' . $vehiclesResp->status()], 502);
         }
 
-        $vehicles = collect($response->json()['vehicles'] ?? []);
+        // جلب السيارات ذات موافقة الإطلاق
+        $approvedResp = $this->httpClient()->get("{$base}/vehicles/release-approvals");
+        $approvedVins = collect($approvedResp->successful() ? ($approvedResp->json()['vehicles'] ?? []) : [])
+            ->filter(fn ($v) => ($v['vin'] ?? '') !== '')
+            ->keyBy(fn ($v) => strtoupper(trim($v['vin'])));
 
-        // استخرج الـ VINs من API فقط
+        $vehicles = collect($vehiclesResp->json()['vehicles'] ?? []);
+
         $apiVehicles = $vehicles
             ->filter(fn ($v) => ($v['vin'] ?? '') !== '')
             ->keyBy(fn ($v) => strtoupper(trim($v['vin'])));
 
         $apiVinList = $apiVehicles->keys()->toArray();
 
-        // من الـ DB: فقط السيارات التي لها VIN موجود في API
         $dbCars = Car::whereIn('vin', $apiVinList)
             ->select(['id', 'vin', 'client_id'])
             ->with('client:id,name')
@@ -73,9 +88,14 @@ class NajoomCheckController extends Controller
                 $item['wrong_client'] = $dbCar->client?->name ?? "#{$dbCar->client_id}";
                 $item['car_id']       = $dbCar->id;
                 $misassigned[]        = $item;
-            } else {
+            } elseif (isset($approvedVins[$vin])) {
+                $approved = $approvedVins[$vin];
+                $item['delivery_approved_at']   = $approved['delivery_approved_at'] ?? '';
+                $item['delivery_approval_note'] = $approved['delivery_approval_note'] ?? '';
+                $item['attachments']            = $approved['attachments'] ?? [];
                 $confirmed[] = $item;
             }
+            // السيارات المدخلة بدون موافقة إطلاق لا تظهر في أي قسم
         }
 
         return Response::json([
@@ -90,7 +110,7 @@ class NajoomCheckController extends Controller
     {
         $q = strtolower(trim($request->query('q', '')));
 
-        $response = Http::withToken($this->apiToken())->withoutVerifying()->timeout(20)->get($this->apiUrl());
+        $response = $this->httpClient()->get($this->apiBase() . '/vehicles');
         if (! $response->successful()) {
             return Response::json(['error' => 'فشل الاتصال بـ shipinghalf: ' . $response->status()], 502);
         }

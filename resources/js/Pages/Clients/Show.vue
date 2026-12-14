@@ -1910,7 +1910,9 @@ async function savePaymentDescription(payment) {
                     <th class="px-3 py-1.5 border border-green-200 dark:border-green-800">النوع</th>
                     <th class="px-3 py-1.5 border border-green-200 dark:border-green-800">السنة</th>
                     <th class="px-3 py-1.5 border border-green-200 dark:border-green-800">المستلم</th>
-                    <th class="px-3 py-1.5 border border-green-200 dark:border-green-800">الحالة</th>
+                    <th class="px-3 py-1.5 border border-green-200 dark:border-green-800">تاريخ الموافقة</th>
+                    <th class="px-3 py-1.5 border border-green-200 dark:border-green-800">ملاحظة</th>
+                    <th class="px-3 py-1.5 border border-green-200 dark:border-green-800">المرفقات</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1919,7 +1921,19 @@ async function savePaymentDescription(payment) {
                     <td class="px-3 py-1.5 border border-green-100 dark:border-green-900 text-gray-800 dark:text-gray-200">{{ v.make }} {{ v.model }}</td>
                     <td class="px-3 py-1.5 border border-green-100 dark:border-green-900 text-gray-800 dark:text-gray-200">{{ v.year }}</td>
                     <td class="px-3 py-1.5 border border-green-100 dark:border-green-900 text-gray-800 dark:text-gray-200">{{ v.consignee_name }}</td>
-                    <td class="px-3 py-1.5 border border-green-100 dark:border-green-900 text-gray-800 dark:text-gray-200">{{ v.status }}</td>
+                    <td class="px-3 py-1.5 border border-green-100 dark:border-green-900 text-gray-800 dark:text-gray-200">{{ v.delivery_approved_at }}</td>
+                    <td class="px-3 py-1.5 border border-green-100 dark:border-green-900 text-gray-500 dark:text-gray-400 text-xs">{{ v.delivery_approval_note }}</td>
+                    <td class="px-3 py-1.5 border border-green-100 dark:border-green-900">
+                      <div class="flex flex-wrap gap-1">
+                        <a
+                          v-for="att in (v.attachments || [])"
+                          :key="att.id"
+                          :href="att.url"
+                          target="_blank"
+                          class="inline-block rounded border border-green-300 dark:border-green-700 px-2 py-0.5 text-xs text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30"
+                        >{{ att.original_name }}</a>
+                      </div>
+                    </td>
                   </tr>
                 </tbody>
               </table>
