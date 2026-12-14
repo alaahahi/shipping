@@ -1776,7 +1776,7 @@ async function savePaymentDescription(payment) {
             :class="najoomCheckOpen ? 'bg-teal-700' : 'bg-teal-600 hover:bg-teal-500'"
             class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white"
           >
-            {{ najoomCheckOpen ? '✕ إغلاق نجوم' : '🔍 تشيك نجوم' }}
+            {{ najoomCheckOpen ? 'إغلاق نجوم' : 'تشيك نجوم' }}
           </button>
         </div>
       </div>
@@ -1813,7 +1813,7 @@ async function savePaymentDescription(payment) {
               @click="najoomShowMisassigned = !najoomShowMisassigned"
               class="w-full flex items-center justify-between px-4 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
             >
-              <span>⚠ مسجلة بحساب آخر ({{ najoomMisassigned.length }})</span>
+              <span>مسجلة بحساب آخر ({{ najoomMisassigned.length }})</span>
               <span class="text-xs text-gray-400">{{ najoomShowMisassigned ? '▲ إخفاء' : '▼ إظهار' }}</span>
             </button>
             <div v-if="najoomShowMisassigned" class="overflow-x-auto px-4 pb-3">
@@ -1846,7 +1846,7 @@ async function savePaymentDescription(payment) {
               @click="najoomShowMissing = !najoomShowMissing"
               class="w-full flex items-center justify-between px-4 py-2.5 text-sm font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20"
             >
-              <span>📥 غير مستوردة ({{ najoomCheckResults.length }})</span>
+              <span>غير مستوردة ({{ najoomCheckResults.length }})</span>
               <div class="flex items-center gap-3">
                 <button
                   v-if="najoomShowMissing"
@@ -1899,7 +1899,7 @@ async function savePaymentDescription(payment) {
               @click="najoomShowConfirmed = !najoomShowConfirmed"
               class="w-full flex items-center justify-between px-4 py-2.5 text-sm font-semibold text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20"
             >
-              <span>✓ موافقة التسليم ({{ najoomConfirmed.length }})</span>
+              <span>موافقة التسليم ({{ najoomConfirmed.length }})</span>
               <span class="text-xs text-gray-400">{{ najoomShowConfirmed ? '▲ إخفاء' : '▼ إظهار' }}</span>
             </button>
             <div v-if="najoomShowConfirmed" class="overflow-x-auto px-4 pb-3">

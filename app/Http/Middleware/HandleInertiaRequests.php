@@ -108,6 +108,18 @@ class HandleInertiaRequests extends Middleware
                     return SystemConfig::DEFAULT_DIRECT_DISCOUNT_BASE;
                 }
             },
+            'najoomClientId' => function () {
+                try {
+                    if (! Schema::hasTable('system_config')) {
+                        return null;
+                    }
+                    SystemConfig::ensureNajoomClientColumn();
+                    $id = SystemConfig::query()->value('najoom_client_id');
+                    return $id ? (int) $id : null;
+                } catch (\Throwable $e) {
+                    return null;
+                }
+            },
         ]);
     }
 }
