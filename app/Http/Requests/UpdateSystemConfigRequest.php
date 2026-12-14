@@ -47,6 +47,9 @@ class UpdateSystemConfigRequest extends FormRequest
             'wa_msg_payment_receipt' => 'nullable|string|max:4096',
             'wa_msg_car_added' => 'nullable|string|max:4096',
             'car_expenses_wallet_user_id' => 'nullable|integer|exists:users,id',
+            'najoom_client_id' => 'nullable|integer|exists:users,id',
+            'najoom_api_url'   => 'nullable|string|max:500',
+            'najoom_api_token' => 'nullable|string|max:500',
         ];
     }
 

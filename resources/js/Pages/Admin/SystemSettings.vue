@@ -51,6 +51,9 @@ const systemConfig = ref({
   wa_msg_payment_receipt: '',
   wa_msg_car_added: '',
   car_expenses_wallet_user_id: '',
+  najoom_client_id: null,
+  najoom_api_url: '',
+  najoom_api_token: '',
 });
 
 const carExpensesWalletSelected = ref(null);
@@ -305,6 +308,9 @@ function loadSystemConfig() {
         wa_msg_payment_receipt: response.data.wa_msg_payment_receipt || '',
         wa_msg_car_added: response.data.wa_msg_car_added || '',
         car_expenses_wallet_user_id: response.data.car_expenses_wallet_user_id || null,
+        najoom_client_id: response.data.najoom_client_id || null,
+        najoom_api_url: response.data.najoom_api_url || '',
+        najoom_api_token: response.data.najoom_api_token || '',
         direct_discount_base: Number(response.data.direct_discount_base) > 0
           ? Number(response.data.direct_discount_base)
           : 130000,
@@ -398,6 +404,11 @@ function saveSystemConfig() {
     car_expenses_wallet_user_id: systemConfig.value.car_expenses_wallet_user_id
       ? Number(systemConfig.value.car_expenses_wallet_user_id)
       : null,
+    najoom_client_id: systemConfig.value.najoom_client_id
+      ? Number(systemConfig.value.najoom_client_id)
+      : null,
+    najoom_api_url: systemConfig.value.najoom_api_url || null,
+    najoom_api_token: systemConfig.value.najoom_api_token || null,
     direct_discount_base: Number(systemConfig.value.direct_discount_base) > 0
       ? Number(systemConfig.value.direct_discount_base)
       : 130000,
@@ -1534,6 +1545,52 @@ async function runVacuum() {
                         </p>
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                <div class="border-t border-gray-200 dark:border-gray-700 pt-6">
+                  <h3 class="text-base font-semibold mb-2 text-gray-900 dark:text-gray-100">
+                    ربط حساب نجوم
+                  </h3>
+                  <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                    تحديد صفحة الحساب التي يظهر عليها زر "تشيك نجوم" للمقارنة مع shipinghalf
+                  </p>
+                  <div class="max-w-lg">
+                    <InputLabel for="najoom_client_id" value="ID حساب نجوم" />
+                    <TextInput
+                      id="najoom_client_id"
+                      v-model="systemConfig.najoom_client_id"
+                      type="number"
+                      class="mt-1 block w-full"
+                      placeholder="أدخل ID الحساب من رابط صفحته"
+                    />
+                    <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                      مثال: إذا رابط الصفحة هو /showClients/42 فأدخل 42
+                    </p>
+                  </div>
+
+                  <div class="max-w-lg mt-4">
+                    <InputLabel for="najoom_api_url" value="رابط API موقع نجوم" />
+                    <TextInput
+                      id="najoom_api_url"
+                      v-model="systemConfig.najoom_api_url"
+                      type="text"
+                      class="mt-1 block w-full"
+                      placeholder="https://shipinghalf.test/api/vehicles"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div class="max-w-lg mt-4">
+                    <InputLabel for="najoom_api_token" value="توكن API موقع نجوم" />
+                    <TextInput
+                      id="najoom_api_token"
+                      v-model="systemConfig.najoom_api_token"
+                      type="text"
+                      class="mt-1 block w-full"
+                      placeholder="Bearer token"
+                      dir="ltr"
+                    />
                   </div>
                 </div>
 

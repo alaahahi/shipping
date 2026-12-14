@@ -49,6 +49,9 @@ class SystemConfig extends Model
         'wa_msg_car_added',
         'car_expenses_wallet_user_id',
         'driving_authorization_text',
+        'najoom_client_id',
+        'najoom_api_url',
+        'najoom_api_token',
     ];
 
     protected $attributes = [
@@ -79,7 +82,28 @@ class SystemConfig extends Model
         'wa_notify_car_added' => 'boolean',
         'car_expenses_wallet_user_id' => 'integer',
         'direct_discount_base' => 'integer',
+        'najoom_client_id' => 'integer',
     ];
+
+    public static function ensureNajoomApiColumns(): void
+    {
+        try {
+            if (! Schema::hasTable('system_config')) {
+                return;
+            }
+            if (! Schema::hasColumn('system_config', 'najoom_api_url')) {
+                Schema::table('system_config', function (Blueprint $table) {
+                    $table->string('najoom_api_url', 500)->nullable();
+                });
+            }
+            if (! Schema::hasColumn('system_config', 'najoom_api_token')) {
+                Schema::table('system_config', function (Blueprint $table) {
+                    $table->string('najoom_api_token', 500)->nullable();
+                });
+            }
+        } catch (\Throwable $e) {
+        }
+    }
 
     protected $appends = [
         'logo_url',
@@ -115,6 +139,21 @@ class SystemConfig extends Model
     /**
      * Ensure the driving authorization text column exists (covers SQLite prod when migrate was skipped).
      */
+    public static function ensureNajoomClientColumn(): void
+    {
+        try {
+            if (! Schema::hasTable('system_config')) {
+                return;
+            }
+            if (! Schema::hasColumn('system_config', 'najoom_client_id')) {
+                Schema::table('system_config', function (Blueprint $table) {
+                    $table->unsignedInteger('najoom_client_id')->nullable();
+                });
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
     public static function ensureDrivingAuthorizationColumn(): void
     {
         try {

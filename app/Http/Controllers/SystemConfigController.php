@@ -23,6 +23,9 @@ class SystemConfigController extends Controller
         SystemConfig::ensureMediaColumns();
         SystemConfig::ensureWhatsAppColumns();
         SystemConfig::ensureDirectDiscountBaseColumn();
+        SystemConfig::ensureNajoomClientColumn();
+        SystemConfig::ensureNajoomApiColumns();
+        SystemConfig::ensureNajoomApiColumns();
 
         $config = SystemConfig::first();
 
@@ -52,6 +55,8 @@ class SystemConfigController extends Controller
     public function update(UpdateSystemConfigRequest $request)
     {
         SystemConfig::ensureDirectDiscountBaseColumn();
+        SystemConfig::ensureNajoomClientColumn();
+        SystemConfig::ensureNajoomApiColumns();
 
         $config = SystemConfig::first();
 
@@ -172,6 +177,20 @@ class SystemConfigController extends Controller
                 $updateData['car_expenses_wallet_user_id'] = $walletUserId !== null && $walletUserId !== ''
                     ? (int) $walletUserId
                     : null;
+            }
+
+            if ($request->exists('najoom_client_id')) {
+                $najoomId = $request->input('najoom_client_id');
+                $updateData['najoom_client_id'] = $najoomId !== null && $najoomId !== ''
+                    ? (int) $najoomId
+                    : null;
+            }
+
+            if ($request->exists('najoom_api_url')) {
+                $updateData['najoom_api_url'] = $request->input('najoom_api_url') ?: null;
+            }
+            if ($request->exists('najoom_api_token')) {
+                $updateData['najoom_api_token'] = $request->input('najoom_api_token') ?: null;
             }
 
             $config->update($updateData);

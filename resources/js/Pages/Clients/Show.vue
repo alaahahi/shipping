@@ -80,6 +80,82 @@ const tagModalLoading = ref(false);
 let note = ref('');
 let amount = ref(0);
 
+// Najoom Check
+const najoomCheckOpen = ref(false);
+const najoomCheckLoading = ref(false);
+const najoomCheckResults = ref([]);
+const najoomMisassigned = ref([]);
+const najoomTotalMatched = ref(0);
+const najoomSelectedVins = ref([]);
+const najoomImporting = ref(false);
+
+const najoomAllSelected = computed(
+  () => najoomCheckResults.value.length > 0 &&
+        najoomCheckResults.value.every(v => najoomSelectedVins.value.includes(v.vin))
+);
+
+function najoomToggleVin(vin) {
+  if (najoomSelectedVins.value.includes(vin)) {
+    najoomSelectedVins.value = najoomSelectedVins.value.filter(v => v !== vin);
+  } else {
+    najoomSelectedVins.value = [...najoomSelectedVins.value, vin];
+  }
+}
+
+function najoomToggleAll() {
+  if (najoomAllSelected.value) {
+    najoomSelectedVins.value = [];
+  } else {
+    najoomSelectedVins.value = najoomCheckResults.value.map(v => v.vin);
+  }
+}
+
+async function checkNajoom() {
+  najoomCheckOpen.value = true;
+  najoomCheckLoading.value = true;
+  najoomSelectedVins.value = [];
+  try {
+    const { data } = await axios.get(`/api/najoom/check/${props.client_id}`);
+    najoomCheckResults.value = data.vehicles || [];
+    najoomMisassigned.value = data.misassigned || [];
+    najoomTotalMatched.value = data.total ?? najoomCheckResults.value.length;
+  } catch {
+    toast.error('فشل الاتصال بـ shipinghalf');
+  } finally {
+    najoomCheckLoading.value = false;
+  }
+}
+
+async function importSelectedNajoom() {
+  const toImport = najoomCheckResults.value.filter(v => najoomSelectedVins.value.includes(v.vin));
+  if (!toImport.length) return;
+  najoomImporting.value = true;
+  let success = 0;
+  for (const vehicle of toImport) {
+    try {
+      await axios.post('/api/najoom/import', {
+        client_id: props.client_id,
+        vin: vehicle.vin,
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        consignee_name: vehicle.consignee_name,
+      });
+      najoomCheckResults.value = najoomCheckResults.value.filter(v => v.vin !== vehicle.vin);
+      najoomSelectedVins.value = najoomSelectedVins.value.filter(s => s !== vehicle.vin);
+      success++;
+    } catch (e) {
+      const msg = e.response?.data?.message || 'فشل: ' + vehicle.vin;
+      toast.error(msg);
+    }
+  }
+  najoomImporting.value = false;
+  if (success) {
+    toast.success(`تمت إضافة ${success} سيارة`);
+    getResultsSelect();
+  }
+}
+
 let client_Select = ref(0);
 let showReceiveBtn = ref(0);
 let showModalAddPayFromBalanceCar = ref(false);
@@ -1685,6 +1761,124 @@ async function savePaymentDescription(payment) {
           >
             المبيعات الداخلية
           </Link>
+          <button
+            v-if="Number(props.config?.najoom_client_id) === Number(props.client_id)"
+            @click="checkNajoom"
+            class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-500"
+          >
+            🔍 تشيك نجوم
+          </button>
+        </div>
+      </div>
+
+      <!-- Najoom Check Panel -->
+      <div
+        v-if="Number(props.config?.najoom_client_id) === Number(props.client_id) && najoomCheckOpen"
+        class="max-w-9xl mx-auto sm:px-6 lg:px-8 px-4 pb-4 dark:bg-gray-900"
+      >
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">مقارنة سيارات نجوم مع shipinghalf</h3>
+            <div class="flex gap-2">
+              <button
+                @click="checkNajoom"
+                :disabled="najoomCheckLoading"
+                class="px-3 py-1.5 text-sm rounded bg-teal-600 text-white hover:bg-teal-500 disabled:opacity-50"
+              >
+                {{ najoomCheckLoading ? 'جاري التحميل...' : 'تحديث' }}
+              </button>
+              <button
+                @click="najoomCheckOpen = false"
+                class="px-3 py-1.5 text-sm rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+
+          <div v-if="najoomCheckLoading" class="text-center py-8 text-gray-500">جاري التحميل...</div>
+
+          <!-- سيارات مسجلة بحساب آخر -->
+          <div v-if="!najoomCheckLoading && najoomMisassigned.length" class="mb-4">
+            <h4 class="text-sm font-semibold text-red-600 dark:text-red-400 mb-2">
+              ⚠ مسجلة بحساب آخر ({{ najoomMisassigned.length }})
+            </h4>
+            <table class="w-full text-sm text-right border-collapse">
+              <thead>
+                <tr class="bg-red-100 dark:bg-red-900/40 text-gray-700 dark:text-gray-300">
+                  <th class="px-3 py-2 border border-red-200 dark:border-red-800">VIN</th>
+                  <th class="px-3 py-2 border border-red-200 dark:border-red-800">النوع</th>
+                  <th class="px-3 py-2 border border-red-200 dark:border-red-800">السنة</th>
+                  <th class="px-3 py-2 border border-red-200 dark:border-red-800">المستلم</th>
+                  <th class="px-3 py-2 border border-red-200 dark:border-red-800">الحساب الحالي</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="v in najoomMisassigned" :key="v.vin" class="bg-red-50 dark:bg-red-900/20">
+                  <td class="px-3 py-2 border border-red-200 dark:border-red-800 font-mono text-xs text-gray-900 dark:text-gray-100">{{ v.vin }}</td>
+                  <td class="px-3 py-2 border border-red-200 dark:border-red-800 text-gray-900 dark:text-gray-100">{{ v.make }} {{ v.model }}</td>
+                  <td class="px-3 py-2 border border-red-200 dark:border-red-800 text-gray-900 dark:text-gray-100">{{ v.year }}</td>
+                  <td class="px-3 py-2 border border-red-200 dark:border-red-800 text-gray-900 dark:text-gray-100">{{ v.consignee_name }}</td>
+                  <td class="px-3 py-2 border border-red-200 dark:border-red-800 font-semibold text-red-700 dark:text-red-400">{{ v.wrong_client }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div v-if="!najoomCheckLoading && !najoomCheckResults.length && !najoomMisassigned.length" class="text-center py-8 text-gray-500">
+            ✓ كل سيارات shipinghalf مسجلة بهذا الحساب
+          </div>
+          <div v-else-if="!najoomCheckLoading && najoomCheckResults.length" class="overflow-x-auto">
+            <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <span class="text-sm text-gray-500 dark:text-gray-400">
+                الكل: {{ najoomTotalMatched }} | ناقصة: {{ najoomCheckResults.length }} | محدد: {{ najoomSelectedVins.length }}
+              </span>
+              <button
+                @click="importSelectedNajoom"
+                :disabled="najoomImporting || najoomSelectedVins.length === 0"
+                class="px-4 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-500 disabled:opacity-40"
+              >
+                {{ najoomImporting ? 'جاري الاستيراد...' : `استيراد المحدد (${najoomSelectedVins.length})` }}
+              </button>
+            </div>
+            <table class="w-full text-sm text-right border-collapse">
+              <thead>
+                <tr class="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+                  <th class="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center">
+                    <input type="checkbox" :checked="najoomAllSelected" @change="najoomToggleAll" class="rounded" />
+                  </th>
+                  <th class="px-3 py-2 border border-gray-200 dark:border-gray-600">VIN</th>
+                  <th class="px-3 py-2 border border-gray-200 dark:border-gray-600">النوع</th>
+                  <th class="px-3 py-2 border border-gray-200 dark:border-gray-600">السنة</th>
+                  <th class="px-3 py-2 border border-gray-200 dark:border-gray-600">المستلم</th>
+                  <th class="px-3 py-2 border border-gray-200 dark:border-gray-600">الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="vehicle in najoomCheckResults"
+                  :key="vehicle.vin"
+                  :class="najoomSelectedVins.includes(vehicle.vin) ? 'bg-blue-50 dark:bg-blue-900/30' : 'bg-white dark:bg-gray-800'"
+                  class="cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                  @click="najoomToggleVin(vehicle.vin)"
+                >
+                  <td class="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center" @click.stop>
+                    <input
+                      type="checkbox"
+                      :checked="najoomSelectedVins.includes(vehicle.vin)"
+                      @change="najoomToggleVin(vehicle.vin)"
+                      class="rounded"
+                    />
+                  </td>
+                  <td class="px-3 py-2 border border-gray-200 dark:border-gray-600 font-mono text-xs text-gray-900 dark:text-gray-100">{{ vehicle.vin }}</td>
+                  <td class="px-3 py-2 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{ vehicle.make }} {{ vehicle.model }}</td>
+                  <td class="px-3 py-2 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{ vehicle.year }}</td>
+                  <td class="px-3 py-2 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{ vehicle.consignee_name }}</td>
+                  <td class="px-3 py-2 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{ vehicle.status }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
       <div class="max-w-9xl mx-auto sm:px-6 lg:px-8 p-6 dark:bg-gray-900">

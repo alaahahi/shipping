@@ -523,6 +523,13 @@ Route::prefix('license')->group(function () {
     });
 });
 
+// Najoom Check APIs
+use App\Http\Controllers\NajoomCheckController;
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('najoom/check/{clientId}', [NajoomCheckController::class, 'check'])->name('najoom.check');
+    Route::post('najoom/import', [NajoomCheckController::class, 'import'])->name('najoom.import');
+});
+
 // Admin License Management APIs - الوصول عبر كلمة المرور في الرابط
 Route::prefix('admin/licenses')->group(function () {
     Route::get('/', [AdminLicenseController::class, 'list'])->name('api.admin.licenses.list');
