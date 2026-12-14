@@ -98,6 +98,10 @@ const najoomAllSelected = computed(
         najoomCheckResults.value.every(v => najoomSelectedVins.value.includes(v.vin))
 );
 
+const najoomConfirmedVins = computed(() =>
+  new Set(najoomConfirmed.value.map(v => v.vin.toUpperCase()))
+);
+
 function najoomToggleVin(vin) {
   if (najoomSelectedVins.value.includes(vin)) {
     najoomSelectedVins.value = najoomSelectedVins.value.filter(v => v !== vin);
@@ -2548,6 +2552,11 @@ async function savePaymentDescription(payment) {
                       className="border dark:border-gray-800 text-center px-2 py-1"
                     >
                       {{ item.data.vin }}
+                      <span
+                        v-if="item.data.vin && najoomConfirmedVins.has(item.data.vin.toUpperCase())"
+                        class="inline-block mr-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400"
+                        title="موافقة التسليم من نجوم"
+                      >✓ نجوم</span>
                     </td>
                     <td
                       className="border dark:border-gray-800 text-center px-2 py-1"

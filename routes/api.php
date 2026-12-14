@@ -528,6 +528,7 @@ use App\Http\Controllers\NajoomCheckController;
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('najoom/check/{clientId}', [NajoomCheckController::class, 'check'])->name('najoom.check');
     Route::post('najoom/import', [NajoomCheckController::class, 'import'])->name('najoom.import');
+    Route::get('najoom/search', [NajoomCheckController::class, 'search'])->name('najoom.search');
 });
 
 // Admin License Management APIs - الوصول عبر كلمة المرور في الرابط

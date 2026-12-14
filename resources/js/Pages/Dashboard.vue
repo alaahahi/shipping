@@ -89,6 +89,29 @@ let showModal = ref(false);
 let searchTerm = ref('');
 let searchQuery = ref('');
 
+// Najoom Search
+const najoomQ = ref('');
+const najoomResults = ref([]);
+const najoomLoading = ref(false);
+const najoomTotal = ref(0);
+const najoomError = ref('');
+
+const debouncedNajoomSearch = debounce(async (q) => {
+  if (!q || q.length < 2) { najoomResults.value = []; najoomTotal.value = 0; return; }
+  najoomLoading.value = true;
+  najoomError.value = '';
+  try {
+    const { data } = await axios.get(`/api/najoom/search?q=${encodeURIComponent(q)}`);
+    najoomResults.value = data.results || [];
+    najoomTotal.value = data.total || 0;
+  } catch (e) {
+    najoomError.value = e?.response?.data?.error || 'تعذر الاتصال بنجوم';
+    najoomResults.value = [];
+  } finally {
+    najoomLoading.value = false;
+  }
+}, 400);
+
 
 let onlineContracts= ref(0)
 let howler= ref(0)
@@ -330,6 +353,89 @@ function getResultsCarSearchLocal () {
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
                             placeholder="بحث بالاسم فقط"
                           />
+                        </div>
+                      </div>
+
+                      <!-- Najoom Search Panel -->
+                      <div class="mb-4">
+                        <div class="relative w-full">
+                          <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <span class="text-base">⭐</span>
+                          </div>
+                          <div v-if="najoomLoading" class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                            <svg class="h-4 w-4 animate-spin text-yellow-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                            </svg>
+                          </div>
+                          <input
+                            v-model="najoomQ"
+                            @input="debouncedNajoomSearch(najoomQ)"
+                            type="text"
+                            dir="ltr"
+                            class="block w-full rounded-lg border border-yellow-400 bg-yellow-50 p-2.5 pr-9 pl-9 text-sm text-gray-900 placeholder-yellow-600 focus:border-yellow-500 focus:ring-yellow-500 dark:border-yellow-600 dark:bg-gray-800 dark:text-white dark:placeholder-yellow-500"
+                            placeholder="🔍  بحث نجوم — VIN / موديل / اسم"
+                          />
+                        </div>
+
+                        <!-- Error -->
+                        <p v-if="najoomError" class="mt-1 text-xs text-red-500">{{ najoomError }}</p>
+
+                        <!-- Results -->
+                        <div v-if="najoomResults.length" class="mt-2">
+                          <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                            {{ najoomResults.length }} نتيجة
+                            <span v-if="najoomTotal > najoomResults.length">(من {{ najoomTotal }} إجمالاً)</span>
+                          </p>
+                          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            <component
+                              :is="v.in_db ? 'a' : 'div'"
+                              v-for="v in najoomResults"
+                              :key="v.vin"
+                              :href="v.in_db ? route('showClients', { id: v.client_id, q: v.vin }) : undefined"
+                              class="group relative flex flex-col gap-1 rounded-xl border p-3 text-sm shadow-sm transition duration-150"
+                              :class="v.in_db
+                                ? 'border-green-400 bg-green-50 hover:bg-green-100 dark:border-green-600 dark:bg-green-900/30 dark:hover:bg-green-900/50 cursor-pointer'
+                                : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800'"
+                            >
+                              <!-- Status badge -->
+                              <span
+                                class="absolute top-2 left-2 rounded px-1.5 py-0.5 text-xs font-semibold"
+                                :class="v.in_db ? 'bg-green-200 text-green-800 dark:bg-green-800 dark:text-green-200' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'"
+                              >{{ v.in_db ? '✓ مدخلة' : 'غير مدخلة' }}</span>
+
+                              <!-- Make + Model + Year -->
+                              <div class="mt-4 font-semibold text-gray-800 dark:text-gray-100">
+                                {{ [v.make, v.model, v.year].filter(Boolean).join(' · ') || '—' }}
+                              </div>
+
+                              <!-- VIN -->
+                              <div class="font-mono text-xs text-gray-500 dark:text-gray-400 tracking-wide">{{ v.vin }}</div>
+
+                              <!-- Color + Status -->
+                              <div class="flex flex-wrap gap-x-3 text-xs text-gray-500 dark:text-gray-400">
+                                <span v-if="v.color">🎨 {{ v.color }}</span>
+                                <span v-if="v.status">📦 {{ v.status }}</span>
+                                <span v-if="v.location">📍 {{ v.location }}</span>
+                              </div>
+
+                              <!-- Consignee -->
+                              <div v-if="v.consignee_name" class="text-xs text-blue-600 dark:text-blue-400">
+                                👤 {{ v.consignee_name }}
+                              </div>
+
+                              <!-- Client name if in DB -->
+                              <div v-if="v.in_db && v.client_name" class="mt-1 flex items-center gap-1 rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">
+                                <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/></svg>
+                                {{ v.client_name }}
+                              </div>
+                            </component>
+                          </div>
+                        </div>
+
+                        <!-- Empty state after search -->
+                        <div v-else-if="najoomQ.length >= 2 && !najoomLoading && !najoomError" class="mt-2 py-4 text-center text-sm text-gray-400">
+                          لا توجد نتائج في نجوم
                         </div>
                       </div>
 

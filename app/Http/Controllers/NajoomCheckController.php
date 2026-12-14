@@ -86,6 +86,59 @@ class NajoomCheckController extends Controller
         ]);
     }
 
+    public function search(Request $request)
+    {
+        $q = strtolower(trim($request->query('q', '')));
+
+        $response = Http::withToken($this->apiToken())->withoutVerifying()->timeout(20)->get($this->apiUrl());
+        if (! $response->successful()) {
+            return Response::json(['error' => 'فشل الاتصال بـ shipinghalf: ' . $response->status()], 502);
+        }
+
+        $vehicles = collect($response->json()['vehicles'] ?? [])
+            ->filter(fn ($v) => ($v['vin'] ?? '') !== '');
+
+        if ($q !== '') {
+            $vehicles = $vehicles->filter(function ($v) use ($q) {
+                return str_contains(strtolower($v['vin'] ?? ''), $q)
+                    || str_contains(strtolower($v['make'] ?? ''), $q)
+                    || str_contains(strtolower($v['model'] ?? ''), $q)
+                    || str_contains(strtolower($v['consignee_name'] ?? ''), $q)
+                    || str_contains(strtolower($v['trader_name'] ?? ''), $q);
+            });
+        }
+
+        $vins = $vehicles->map(fn ($v) => strtoupper(trim($v['vin'])))->values()->toArray();
+
+        $dbCars = Car::whereIn('vin', $vins)
+            ->select(['id', 'vin', 'client_id'])
+            ->with('client:id,name')
+            ->get()
+            ->keyBy(fn ($c) => strtoupper(trim($c->vin)));
+
+        $results = $vehicles->take(50)->values()->map(function ($v) use ($dbCars) {
+            $vin = strtoupper(trim($v['vin']));
+            $dbCar = $dbCars[$vin] ?? null;
+            return [
+                'vin'            => $vin,
+                'make'           => $v['make'] ?? '',
+                'model'          => $v['model'] ?? '',
+                'year'           => $v['year'] ?? '',
+                'color'          => $v['color'] ?? '',
+                'status'         => $v['status'] ?? '',
+                'location'       => $v['location'] ?? '',
+                'consignee_name' => $v['consignee_name'] ?? '',
+                'trader_name'    => $v['trader_name'] ?? '',
+                'in_db'          => $dbCar !== null,
+                'car_id'         => $dbCar?->id,
+                'client_id'      => $dbCar?->client_id,
+                'client_name'    => $dbCar?->client?->name,
+            ];
+        });
+
+        return Response::json(['results' => $results, 'total' => $vehicles->count()]);
+    }
+
     public function import(Request $request)
     {
         $request->validate([
